@@ -1111,10 +1111,18 @@ export function refusalOf(kind: unknown): string {
 export const balanceState = (fail: string | null): string => fail === null ? 'not checked yet' : fail === 'no-key' ? 'no usable SocialCrawl key found' : 'last check failed'
 
 // ---- The Lantern look (M2). Svg draws on desktop; register.tsx draws the same facts as Text elsewhere.
-// Hex lives only here; every value in markup is numeric or passes esc().
+// Hex lives only in the palettes below; markup colors are var(--name, dark fallback), other values numeric or esc()'d.
 
-const L = { card: '#111113', card2: '#17171A', line: '#26262B', faint: '#34343A', ink: '#F3F2EF', muted: '#8C8C93', acc: '#FF5A3C', acc2: '#FF8A70',
-  good: '#62D69A', warn: '#F5B14C', lamp: '#45211C', font: "Geist, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif" }
+// Two palettes, one per app mode. The markup names CSS variables; each drawing's <style> sets them, dark by
+// default and light under prefers-color-scheme: light. Each var() falls back to the dark value if the style is dropped.
+const DARK = { card: '#111113', card2: '#17171A', line: '#26262B', faint: '#34343A', ink: '#F3F2EF', muted: '#8C8C93', acc: '#FF5A3C', acc2: '#FF8A70',
+  good: '#62D69A', warn: '#F5B14C', lamp: '#45211C' }
+const LIGHT: typeof DARK = { card: '#FFFFFF', card2: '#F6F4F0', line: '#E2DED7', faint: '#DCD7CF', ink: '#1A1917', muted: '#66635E', acc: '#E5472C', acc2: '#B83A22',
+  good: '#1B7A48', warn: '#B3700F', lamp: '#FFE3D9' }
+const vars = (p: typeof DARK) => Object.entries(p).map(([k, v]) => `--${k}:${v}`).join(';')
+const MODES = `<style>svg{${vars(DARK)}}@media (prefers-color-scheme: light){svg{${vars(LIGHT)}}}</style>`
+const L = { ...Object.fromEntries((Object.keys(DARK) as (keyof typeof DARK)[]).map(k => [k, `var(--${k}, ${DARK[k]})`])) as Record<keyof typeof DARK, string>,
+  font: "Geist, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif" }
 
 function short(n: number): string {
   if (n < 1000) return String(n)
@@ -1125,7 +1133,7 @@ export type Drawing = { source: string; alt: string }
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;').replace(/"/g, '&quot;')
 
 const svg = (w: number, h: number, body: string, defs = '') =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${defs ? `<defs>${defs}</defs>` : ''}${body}</svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${MODES}${defs ?`<defs>${defs}</defs>` : ''}${body}</svg>`
 const text = (x: number, y: number, size: number, fill: string, s: string, more = '') =>
   `<text x="${x}" y="${y}" font-family="${L.font}" font-size="${size}" fill="${fill}" ${more}>${s}</text>`
 const eyebrowAt = (x: number, y: number, s: string, more = '') => text(x, y, 9, L.muted, esc(s), `letter-spacing="1.8" ${more}`)
@@ -1135,20 +1143,22 @@ const lamp = (id: string, cx: string, cy: string, base: string) =>
 const share = (spent: number, limit: number | null) => limit === null ? 0 : Math.max(0, Math.min(1, spent / limit))
 const arcFill = (tone: Tone) => tone === 'warning' ? L.warn : L.acc
 
-/** The band's 270-degree dial: the spending share along the track, credits left inside. */
+/** The band's slim pill: a small 270-degree ring for the spending share, then credits left, the limit and Usage on one line. */
 export function bandDial(spent: number, limit: number | null, tone: Tone, usage: number | null): Drawing & { width: number } {
   const left = limit === null ? null : Math.max(0, limit - spent)
   const of = limit === null ? 'automatic cap' : `of ${fmt(limit)} cr`
-  const width = Math.round(48 + Math.max(of.length * 7.2, usageWords(usage).length * 6.2, 40) + 24)
-  const c = 2 * Math.PI * 15, sweep = c * 0.75, lit = sweep * share(spent, limit)
+  const num = short(left === null ? spent : left), tag = limit === null ? 'COUNTED' : 'LEFT', use = usageWords(usage)
+  // shortcut: text widths are estimated per character, not measured; widen these steps if a font draws wider.
+  const xTag = 30 + num.length * 7.4 + 5, xOf = xTag + tag.length * 7.4 + 4, xUse = xOf + of.length * 6.2 + 10
+  const width = Math.round(xUse + use.length * 5.9 + 14)
+  const c = 2 * Math.PI * 7, sweep = c * 0.75, lit = sweep * share(spent, limit)
   const ring = (stroke: string, len: number) =>
-    `<circle cx="23" cy="23" r="15" fill="none" stroke="${stroke}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${len.toFixed(2)} ${c.toFixed(2)}" transform="rotate(135 23 23)"/>`
+    `<circle cx="16" cy="13" r="7" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${len.toFixed(2)} ${c.toFixed(2)}" transform="rotate(135 16 13)"/>`
   return {
-    source: svg(width, 58, `<rect x="1" y="1" width="${width - 2}" height="56" rx="21" fill="url(#b)" stroke="${L.line}"/>` +
-      ring(L.faint, sweep) + (lit > 0.5 ? ring(arcFill(tone), lit) : '') +
-      text(23, 27, 11, L.ink, short(left === null ? spent : left), 'text-anchor="middle" font-weight="600"') +
-      eyebrowAt(48, 17, limit === null ? 'COUNTED' : 'LEFT') + text(48, 33, 12, L.ink, esc(of), 'font-weight="500"') +
-      text(48, 48, 10, L.muted, esc(usageWords(usage))), lamp('b', '8%', '50%', L.card)),
+    source: svg(width, 26, `<rect x="1" y="1" width="${width - 2}" height="24" rx="12" fill="url(#b)" stroke="${L.line}"/>` +
+      ring(L.faint, sweep) + (lit > 0.3 ? ring(arcFill(tone), lit) : '') +
+      text(30, 17, 12, L.ink, num, 'font-weight="600"') + eyebrowAt(xTag, 17, tag) +
+      text(xOf, 17, 12, L.ink, esc(of), 'font-weight="500"') + text(xUse, 17, 11, L.muted, esc(use)), lamp('b', '4%', '50%', L.card)),
     alt: (limit === null ? `${fmt(spent)} ${plural(spent, 'credit')} counted this session, automatic cap` : `${fmt(left!)} of ${fmt(limit)} credits left this session`) + `; ${usageWords(usage)}`,
     width,
   }
