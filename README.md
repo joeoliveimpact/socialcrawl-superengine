@@ -21,7 +21,7 @@ You need your own SocialCrawl API key.
 
 ## Source
 
-This repo is a mirror of the plugin as shipped in [revxl-marketplace](https://github.com/joeoliveimpact/revxl-marketplace) (v0.5.0). Changes are made there first.
+This repo is a mirror of the plugin as shipped in [revxl-marketplace](https://github.com/joeoliveimpact/revxl-marketplace) (v0.5.1). Changes are made there first.
 
 ## License
 
